@@ -3902,7 +3902,24 @@ def create_web_app() -> aiohttp.web.Application:
     return app
 
 
+async def _memory_watch():
+    import tracemalloc
+    tracemalloc.start(10)
+    while True:
+        await asyncio.sleep(3)
+        try:
+            cur, peak = tracemalloc.get_traced_memory()
+            with open("/proc/self/status") as f:
+                rss = next((l.split()[1] for l in f if l.startswith("VmRSS")), "?")
+            top = tracemalloc.take_snapshot().statistics("lineno")[:3]
+            print(f"[MEMDBG] rss={int(rss)//1024}MB py_traced={cur//1048576}MB " + " | ".join(f"{t.traceback[0].filename.split('/')[-1]}:{t.traceback[0].lineno} {t.size//1048576}MB" for t in top), flush=True)
+        except Exception as e:
+            print(f"[MEMDBG] error {e}", flush=True)
+
+
 async def main():
+    if os.environ.get("DEBUG_MEMORY") == "1":
+        asyncio.create_task(_memory_watch())
     print_colored("========================================================", Colors.MAGENTA)
     print_colored("          J X E   B R   R A N K   G L O R Y             ", Colors.MAGENTA)
     print_colored("        Modern Web System - Free Fire Automation        ", Colors.CYAN)
